@@ -120,7 +120,8 @@ def minimax_alfabeta(estado, profundidade, alfa, beta, maximizando):
     
     if not acoes:
         return avaliar(estado), None
-        
+    
+    acoes = ordenar_movimentos(estado, acoes) #move ordinary para melhoar a poda
     melhor_acao = acoes[0]
 
     if maximizando:
