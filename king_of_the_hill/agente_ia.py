@@ -82,7 +82,7 @@ def minimax(estado, profundidade, maximizando): #Nossa arvore de possibilidade
     jogador_atual = "ia" if maximizando else "jogador" 
     acoes = acoes_possiveis(estado, jogador_atual)
     
-    if not acoes: # Fallback de segurança
+    if not acoes: #caso der errado, 
         return avaliar(estado), None
     
     acoes = ordenar_movimentos(estado, acoes) #injetei a função de ordenar no minmax 
@@ -93,7 +93,7 @@ def minimax(estado, profundidade, maximizando): #Nossa arvore de possibilidade
         melhor_valor = -math.inf
         for acao in acoes:
             novo_estado = aplicar_acao(estado, acao, "ia")
-            valor, _ = minimax(novo_estado, profundidade - 1, False)
+            valor, _ = minimax(novo_estado, profundidade - 1, False) #Função RECURSIVA para ir descendo na arvore de possibilidades
             if valor > melhor_valor:
                 melhor_valor = valor
                 melhor_acao = acao
@@ -109,6 +109,9 @@ def minimax(estado, profundidade, maximizando): #Nossa arvore de possibilidade
         return melhor_valor, melhor_acao
 
 def minimax_alfabeta(estado, profundidade, alfa, beta, maximizando):
+    
+    #alfa no caso vai ser a melhor nota e beta pior (maior e menor respectivamente) que o agente de IA pode conseguir, se ele conseguir um lance melhor que alfa, ele vai podar os outros lances ruins, e se o jogador conseguir um lance pior que beta, ele vai podar os lances ruins do jogador
+    
     global contador_nos
     contador_nos += 1
 
@@ -145,11 +148,12 @@ def minimax_alfabeta(estado, profundidade, alfa, beta, maximizando):
                 melhor_valor = valor
                 melhor_acao = acao
             beta = min(beta, melhor_valor)
-            if beta <= alfa:
+            if beta <= alfa:  #ONDE A MAGICA DA POHA ACONTECE!
+
                 break
         return melhor_valor, melhor_acao
 
-def escolher_acao(estado, profundidade=3, usar_poda=True):
+def escolher_acao(estado, profundidade=3, usar_poda=True): #é quem o main chama pra esolher a jogada top
     global contador_nos
     contador_nos = 0
     if usar_poda:
