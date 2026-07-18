@@ -26,9 +26,6 @@ from jogo import (
 
 contador_nos = 0
 
-# Valor de cada peça em xadrez (padrão usado em praticamente todo engine).
-# Rei não entra aqui: a segurança do rei já é garantida pelas regras (não dá
-# pra fazer jogada que deixa o próprio rei em xeque).
 VALOR_PECA = {
     "peao": 1,
     "cavalo": 3,
