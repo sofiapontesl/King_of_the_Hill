@@ -1,136 +1,199 @@
-'''
-DEFINE AS REGRAS DE JOGO
+TAMANHO_MAPA = 8
+COLINA_CELULAS = frozenset({(3, 3), (3, 4), (4, 3), (4, 4)})
+TURNOS_MAXIMOS = 120
 
-mapa, esado, ações etc...
+DIRECOES_BISPO = [(1, 1), (1, -1), (-1, 1), (-1, -1)]
+DIRECOES_TORRE = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+DIRECOES_RAINHA = DIRECOES_BISPO + DIRECOES_TORRE
+SALTOS_CAVALO = [(1, 2), (2, 1), (-1, 2), (-2, 1), (1, -2), (2, -1), (-1, -2), (-2, -1)]
 
-Ou seja, nesse código estão todas as funções necessárias para que o jogo "exista" e funcione
-
-
-
-'''
-
-TAMANHO_MAPA = 7          # grid de 7x7
-COLINA = (3, 3)            # célula central = a colina que os jogadores disputam 
-HP_INICIAL = 100    
-DANO_ATAQUE = 20
-TURNOS_MAXIMOS = 40         # jogo acaba em empate técnico após esse nº de turnos
- 
+def posicao_inicial():
+    tabuleiro = {}
+    ordem_fileira = ["torre", "cavalo", "bispo", "rainha", "rei", "bispo", "cavalo", "torre"]
+    for x in range(8):
+        tabuleiro[(x, 0)] = ("preto", ordem_fileira[x])
+        tabuleiro[(x, 1)] = ("preto", "peao")
+        tabuleiro[(x, 6)] = ("branco", "peao")
+        tabuleiro[(x, 7)] = ("branco", ordem_fileira[x])
+    return tabuleiro
 
 def novo_estado():
-    """Cria e retorna o estado inicial do jogo (posições, vida, pontos, turno)."""
     return {
-        "pos_ia": (0, 0),
-        "pos_jogador": (6, 6),
-        "hp_ia": HP_INICIAL,
-        "hp_jogador": HP_INICIAL,
-        "pontos_ia": 0,
-        "pontos_jogador": 0,
-        "turno": "jogador",        # de quem é a vez agora
+        "tabuleiro": posicao_inicial(),
+        "turno": "jogador",
         "turno_numero": 0,
-        "vencedor": None,           # None = jogo continua; senão "ia"/"jogador"/"empate"
+        "vencedor": None,
     }
 
-def dentro_do_mapa(pos): 
+def cor_do_jogador(jogador):
+    return "branco" if jogador == "jogador" else "preto"
+
+def jogador_da_cor(cor):
+    return "jogador" if cor == "branco" else "ia"
+
+def dentro_do_mapa(pos):
     x, y = pos
     return 0 <= x < TAMANHO_MAPA and 0 <= y < TAMANHO_MAPA
- 
 
 def distancia_chebyshev(a, b):
-    """Distância que conta movimentos na diagonal como 1 passo (útil para 'está perto?')."""
     return max(abs(a[0] - b[0]), abs(a[1] - b[1]))
 
+def esta_na_colina(pos):
+    return pos in COLINA_CELULAS
+
+def distancia_ate_colina(pos):
+    return min(distancia_chebyshev(pos, celula) for celula in COLINA_CELULAS)
+
+def encontrar_rei(tabuleiro, cor):
+    for pos, peca in tabuleiro.items():
+        if peca == (cor, "rei"):
+            return pos
+    return None
+
+def _movimentos_deslizantes(tabuleiro, pos, cor, direcoes):
+    movimentos = []
+    x, y = pos
+    for dx, dy in direcoes:
+        nx, ny = x + dx, y + dy
+        while dentro_do_mapa((nx, ny)):
+            alvo = tabuleiro.get((nx, ny))
+            if alvo is None:
+                movimentos.append((nx, ny))
+            else:
+                if alvo[0] != cor:
+                    movimentos.append((nx, ny))
+                break
+            nx, ny = nx + dx, ny + dy
+    return movimentos
+
+def _movimentos_peao(tabuleiro, pos, cor):
+    x, y = pos
+    dy = -1 if cor == "branco" else 1
+    linha_inicial = 6 if cor == "branco" else 1
+    movimentos = []
+    if dentro_do_mapa((x, y + dy)) and (x, y + dy) not in tabuleiro:
+        movimentos.append((x, y + dy))
+        if y == linha_inicial and (x, y + 2 * dy) not in tabuleiro:
+            movimentos.append((x, y + 2 * dy))
+    for dx in (-1, 1):
+        alvo_pos = (x + dx, y + dy)
+        if dentro_do_mapa(alvo_pos):
+            alvo = tabuleiro.get(alvo_pos)
+            if alvo is not None and alvo[0] != cor:
+                movimentos.append(alvo_pos)
+    return movimentos
+
+def _movimentos_cavalo(tabuleiro, pos, cor):
+    x, y = pos
+    resultado = []
+    for dx, dy in SALTOS_CAVALO:
+        p = (x + dx, y + dy)
+        if dentro_do_mapa(p):
+            alvo = tabuleiro.get(p)
+            if alvo is None or alvo[0] != cor:
+                resultado.append(p)
+    return resultado
+
+def _movimentos_rei(tabuleiro, pos, cor):
+    x, y = pos
+    resultado = []
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            if dx == 0 and dy == 0:
+                continue
+            p = (x + dx, y + dy)
+            if dentro_do_mapa(p):
+                alvo = tabuleiro.get(p)
+                if alvo is None or alvo[0] != cor:
+                    resultado.append(p)
+    return resultado
+
+def movimentos_pseudolegais_peca(tabuleiro, pos):
+    cor, tipo = tabuleiro[pos]
+    if tipo == "peao": return _movimentos_peao(tabuleiro, pos, cor)
+    if tipo == "cavalo": return _movimentos_cavalo(tabuleiro, pos, cor)
+    if tipo == "bispo": return _movimentos_deslizantes(tabuleiro, pos, cor, DIRECOES_BISPO)
+    if tipo == "torre": return _movimentos_deslizantes(tabuleiro, pos, cor, DIRECOES_TORRE)
+    if tipo == "rainha": return _movimentos_deslizantes(tabuleiro, pos, cor, DIRECOES_RAINHA)
+    if tipo == "rei": return _movimentos_rei(tabuleiro, pos, cor)
+    return []
+
+def casas_atacadas_por(tabuleiro, cor):
+    casas = set()
+    for pos, peca in tabuleiro.items():
+        if peca[0] == cor:
+            casas.update(movimentos_pseudolegais_peca(tabuleiro, pos))
+    return casas
+
+def em_xeque(tabuleiro, cor):
+    rei_pos = encontrar_rei(tabuleiro, cor)
+    if rei_pos is None: return False
+    cor_adversaria = "preto" if cor == "branco" else "branco"
+    return rei_pos in casas_atacadas_por(tabuleiro, cor_adversaria)
+
+def mover_no_tabuleiro(tabuleiro, origem, destino):
+    novo_tabuleiro = dict(tabuleiro)
+    peca = novo_tabuleiro.pop(origem)
+    cor, tipo = peca
+    if tipo == "peao" and destino[1] in (0, 7):
+        peca = (cor, "rainha")
+    novo_tabuleiro[destino] = peca
+    return novo_tabuleiro
+
+def movimentos_legais_peca(estado, pos):
+    tabuleiro = estado["tabuleiro"]
+    cor = tabuleiro[pos][0]
+    legais = []
+    for destino in movimentos_pseudolegais_peca(tabuleiro, pos):
+        novo_tabuleiro = mover_no_tabuleiro(tabuleiro, pos, destino)
+        if not em_xeque(novo_tabuleiro, cor):
+            legais.append(destino)
+    return legais
 
 def acoes_possiveis(estado, jogador):
-    """
-    Retorna a lista de ações válidas para 'jogador' ('ia' ou 'jogador') no estado atual.
-    É essa lista que o Minimax percorre para simular cada possibilidade.
-    """
-    pos = estado[f"pos_{jogador}"]
-    outro = "jogador" if jogador == "ia" else "ia"
-    pos_outro = estado[f"pos_{outro}"]
- 
+    cor = cor_do_jogador(jogador)
+    tabuleiro = estado["tabuleiro"]
     acoes = []
-    movimentos = {
-        "cima": (0, -1), "baixo": (0, 1),
-        "esquerda": (-1, 0), "direita": (1, 0),
-    }
-    for nome, (dx, dy) in movimentos.items():
-        nova_pos = (pos[0] + dx, pos[1] + dy)
-        if dentro_do_mapa(nova_pos):
-            acoes.append(nome)
- 
-    if distancia_chebyshev(pos, pos_outro) <= 1:
-        acoes.append("atacar")
- 
-    # "esperar" vai por ÚLTIMO de propósito: como o Minimax usa ">" (estritamente
-    # maior) pra decidir se troca de melhor ação, empates favorecem quem já está
-    # na lista. Se "esperar" viesse primeiro, todo empate (muito comum, já que a
-    # heurística olha só a posição final) faria a IA nunca se mover. Colocando por
-    # último, qualquer movimento empatado com "esperar" vence.
-    acoes.append("esperar")
- 
+    for pos, peca in list(tabuleiro.items()):
+        if peca[0] == cor:
+            for destino in movimentos_legais_peca(estado, pos):
+                acoes.append((pos, destino))
     return acoes
- 
- 
+
 def aplicar_acao(estado, acao, jogador):
-    """
-    Retorna um NOVO estado (não modifica o original!) resultante de 'jogador'
-    executar 'acao'. Essa função é chamada tanto pelo jogo real (main.py)
-    quanto pelo Minimax (que a chama milhares de vezes só "imaginando" jogadas).
-    """
-    novo = dict(estado)  # cópia rasa é suficiente: todos os valores são imutáveis
-    outro = "jogador" if jogador == "ia" else "ia"
- 
-    movimentos = {
-        "cima": (0, -1), "baixo": (0, 1),
-        "esquerda": (-1, 0), "direita": (1, 0),
+    origem, destino = acao
+    novo_tabuleiro = mover_no_tabuleiro(estado["tabuleiro"], origem, destino)
+    outro = "ia" if jogador == "jogador" else "jogador"
+
+    novo = {
+        "tabuleiro": novo_tabuleiro,
+        "turno": outro,
+        "turno_numero": estado["turno_numero"] + 1,
+        "vencedor": None,
     }
- 
-    if acao in movimentos:
-        dx, dy = movimentos[acao]
-        pos = estado[f"pos_{jogador}"]
-        nova_pos = (pos[0] + dx, pos[1] + dy)
-        if dentro_do_mapa(nova_pos):
-            novo[f"pos_{jogador}"] = nova_pos
- 
-    elif acao == "atacar":
-        pos = estado[f"pos_{jogador}"]
-        pos_outro = estado[f"pos_{outro}"]
-        if distancia_chebyshev(pos, pos_outro) <= 1:
-            novo[f"hp_{outro}"] = max(0, estado[f"hp_{outro}"] - DANO_ATAQUE)
- 
-    # "esperar" não altera posição nem hp — só passa o turno
- 
-    # Pontuação: quem estiver SOZINHO na colina no fim do turno marca ponto
-    ia_na_colina = novo["pos_ia"] == COLINA
-    jogador_na_colina = novo["pos_jogador"] == COLINA
-    if ia_na_colina and not jogador_na_colina:
-        novo["pontos_ia"] = estado["pontos_ia"] + 1
-    elif jogador_na_colina and not ia_na_colina:
-        novo["pontos_jogador"] = estado["pontos_jogador"] + 1
- 
-    novo["turno_numero"] = estado["turno_numero"] + 1
-    novo["turno"] = outro
- 
-    novo["vencedor"] = verificar_fim(novo)
+    novo["vencedor"] = _verificar_fim(novo, jogador)
     return novo
- 
- 
-def verificar_fim(estado):
-    """Retorna 'ia', 'jogador', 'empate' ou None (jogo continua)."""
-    if estado["hp_ia"] <= 0:
-        return "jogador"
-    if estado["hp_jogador"] <= 0:
-        return "ia"
+
+def _verificar_fim(estado, quem_acabou_de_jogar):
+    tabuleiro = estado["tabuleiro"]
+    cor_quem_jogou = cor_do_jogador(quem_acabou_de_jogar)
+
+    rei_pos = encontrar_rei(tabuleiro, cor_quem_jogou)
+    if rei_pos is not None and esta_na_colina(rei_pos):
+        return quem_acabou_de_jogar
+
+    proximo = estado["turno"]
+    cor_proximo = cor_do_jogador(proximo)
+    tem_movimento = len(acoes_possiveis(estado, proximo)) > 0
+    if not tem_movimento:
+        if em_xeque(tabuleiro, cor_proximo):
+            return quem_acabou_de_jogar
+        return "empate"
+
     if estado["turno_numero"] >= TURNOS_MAXIMOS:
-        if estado["pontos_ia"] > estado["pontos_jogador"]:
-            return "ia"
-        elif estado["pontos_jogador"] > estado["pontos_ia"]:
-            return "jogador"
-        else:
-            return "empate"
+        return "empate"
+
     return None
- 
- 
+
 def fim_de_jogo(estado):
     return estado["vencedor"] is not None

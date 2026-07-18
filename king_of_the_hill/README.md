@@ -26,10 +26,22 @@ python experimentos.py
 king_of_the_hill/
 ├── jogo.py           # regras, estado, ações, transições (Pessoa 1 - base)
 ├── agente_ia.py        # Minimax, poda alfa-beta, função de avaliação (Pessoa 2)
-├── interface.py         # pygame: desenho e captura de teclado (pronto)
+├── interface.py         # pygame: tabuleiro estilo xadrez + captura de teclado (pronto)
 ├── main.py             # loop principal que junta tudo (Pessoa 3)
-└── experimentos.py      # gera os gráficos comparativos pra apresentação
+├── experimentos.py      # gera os gráficos comparativos pra apresentação
+├── assets/
+│   ├── DejaVuSans.ttf      # fonte com os símbolos de xadrez ♔♚ (não apagar!)
+│   └── DejaVuSans-Bold.ttf  # fonte dos textos da interface
+└── requirements.txt
 ```
+
+Tabuleiro 8x8 (padrão de xadrez), colina = bloco 2x2 central (células
+(3,3),(3,4),(4,3),(4,4)), igual à variante "King of the Hill" do xadrez.
+Jogador = Rei branco ♔, IA = Rei preto ♚.
+
+**Importante:** a pasta `assets/` precisa ir junto pro GitHub e pra qualquer
+computador que rodar o jogo — é ela que garante que os símbolos ♔♚ aparecem
+certinho em qualquer Windows/Mac/Linux, em vez de caixinhas vazias.
 
 **Regra de ouro:** `jogo.py` não sabe nada sobre IA. `agente_ia.py` não sabe
 nada sobre pygame. Isso é proposital — o Minimax "imagina" jogadas chamando
