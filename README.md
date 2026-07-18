@@ -35,10 +35,6 @@ king_of_the_hill/
 └── requirements.txt
 ```
 
-Tabuleiro 8x8 (padrão de xadrez), colina = bloco 2x2 central (células
-(3,3),(3,4),(4,3),(4,4)), igual à variante "King of the Hill" do xadrez.
-Jogador = Rei branco ♔, IA = Rei preto ♚.
-
 **Importante:** a pasta `assets/` precisa ir junto pro GitHub e pra qualquer
 computador que rodar o jogo — é ela que garante que os símbolos ♔♚ aparecem
 certinho em qualquer Windows/Mac/Linux, em vez de caixinhas vazias.
@@ -57,4 +53,4 @@ algoritmo ser rápido o suficiente pra pensar várias jogadas à frente.
 
 A "personalidade" do agente vem inteira da função `avaliar()` em
 `agente_ia.py`. Se ela parecer muito passiva ou muito agressiva, mexam nos
-pesos ali — é normal testar bastante até ficar bom.
+pesos ali — é normal testar bastante até ficar bom.  
