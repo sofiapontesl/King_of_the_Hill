@@ -1,159 +1,106 @@
-import math #usado pra pegar o infinito e o menos infinito nas jogadas iniciais do jogo
+"""
+agente_ia.py
+
+O "cérebro" do adversário. Três peças que você vai implementar:
+  1) avaliar(estado)        -> a heurística: "quão bom é esse estado pra IA?"
+  2) minimax(...)            -> Minimax puro, sem otimização
+  3) minimax_alfabeta(...)   -> mesma ideia, mas cortando ramos inúteis (poda)
+
+Funções que você vai usar de jogo.py (já prontas, não precisa mexer lá):
+  - aplicar_acao(estado, acao, jogador) -> retorna um NOVO estado
+  - acoes_possiveis(estado, jogador)     -> lista de jogadas legais (origem, destino)
+  - fim_de_jogo(estado)                   -> True se a partida acabou
+  - encontrar_rei(tabuleiro, cor)         -> posição do rei daquela cor, ou None
+  - esta_na_colina(pos) / distancia_ate_colina(pos)
+
+`contador_nos` é uma variável global só pra medir quantos estados cada
+versão do algoritmo precisou explorar (usado no experimentos.py pra gerar
+o gráfico comparando com/sem poda).
+"""
+
+import math
 from jogo import (
     aplicar_acao, acoes_possiveis, fim_de_jogo,
-    esta_na_colina, distancia_ate_colina, encontrar_rei
-) #regra do jogo para nosso agente de ia enteder, resumindo: ele é burro, essas funções vão servir p ele entender as regras
+    encontrar_rei, esta_na_colina, distancia_ate_colina,
+)
 
-contador_nos = 0 #toda vez que o agente imagina uma jogada ele conta 1 
+contador_nos = 0
 
-
-#Adicionando a função para realizar o Move Ordinaring, é a o nosos medidor
-def ordenar_movimentos(estado, acoes):
-    #melhora a poda alfa-beta
-    tabuleiro = estado["tabuleiro"]
-    acoes_com_nota = []
-
-    for acao in acoes:
-        origem, destino = acao
-        nota = 0
-        cor_peca, tipo_peca = tabuleiro[origem]
-
-        # 1. Prioridade alta: Capturar peças adversárias
-        if destino in tabuleiro:
-            nota += 10 
-
-        # 2. Prioridade máxima: Mover o próprio rei para a colina (vitória)
-        if tipo_peca == "rei" and esta_na_colina(destino):
-            nota += 100 
-            
-        # 3. Prioridade média: Aproximar o rei da colina
-        if tipo_peca == "rei":
-            # Lances que diminuem a distância para a colina ganham uns pontinhos
-            distancia_atual = distancia_ate_colina(origem)
-            nova_distancia = distancia_ate_colina(destino)
-            if nova_distancia < distancia_atual:
-                nota += 5
-
-        acoes_com_nota.append((nota, acao))
-
-    # Ordena da maior nota (melhor lance hipotético) para a menor
-    acoes_com_nota.sort(key=lambda x: x[0], reverse=True)
-
-    # Retorna apenas a lista de ações já ordenadas
-    return [item[1] for item in acoes_com_nota]
+# Valor de cada peça em xadrez (padrão usado em praticamente todo engine).
+# Rei não entra aqui: a segurança do rei já é garantida pelas regras (não dá
+# pra fazer jogada que deixa o próprio rei em xeque).
+VALOR_PECA = {
+    "peao": 1,
+    "cavalo": 3,
+    "bispo": 3,
+    "torre": 5,
+    "rainha": 9,
+}
 
 
-def avaliar(estado): #nossa heuristica!!!! 
-    tabuleiro = estado["tabuleiro"]
-    valor = 0
-    # Peso tradicional das peças de xadrez, com isso o agente vai meio que "somar" os valorespara saber o melhor caminho, se ele esta ganhando ou perdendo
-    valores_pecas = {"peao": 1, "cavalo": 3, "bispo": 3, "torre": 5, "rainha": 9, "rei": 0}
+def avaliar(estado):
+    """
+     implementar a heurística
 
-    #Conta o valor das peças 
-    for pos, (cor, tipo) in tabuleiro.items():
-        sinal = 1 if cor == "preto" else -1 # Pretas = IA (positivo) / Brancas = Jogador (negativo)
-        valor += valores_pecas[tipo] * sinal * 10 
+    Ideia geral: some o valor das peças pretas (a favor da IA) e subtraia o
+    valor das peças brancas (a favor do jogador) usando VALOR_PECA. Depois,
+    dá um empurrãozinho extra pro rei da IA se aproximar da colina (e um
+    empurrão negativo se o rei do jogador estiver se aproximando
 
-    #Conta proximidade da area da colina 
-    rei_ia = encontrar_rei(tabuleiro, "preto")
-    rei_jogador = encontrar_rei(tabuleiro, "branco")
 
-    if rei_ia:
-        if esta_na_colina(rei_ia):
-            valor += 500  #Vitória 
-        else:
-            valor -= distancia_ate_colina(rei_ia) * 2
+    Testem bastante com pesos diferentes!
+    """
+    raise NotImplementedError("Implementar avaliar()")
 
-    if rei_jogador:
-        if esta_na_colina(rei_jogador):
-            valor -= 500  #Derrota 
-        else:
-            valor += distancia_ate_colina(rei_jogador) * 2  #o 2 é um peso
 
-    return valor
+def minimax(estado, profundidade, maximizando):
+    """
+     implementar o Minimax sem poda.
 
-def minimax(estado, profundidade, maximizando): #Nossa arvore de possibilidade
+    'maximizando=True' = vez da IA (tentando maximizar o valor de avaliar()).
+    'maximizando=False' = vez do jogador (o Minimax assume que ele vai jogar
+    o melhor possível contra a IA, ou seja, minimizando o valor da IA).
+
+    Retorna uma tupla (valor_do_melhor_estado, melhor_acao).
+
+    Estrutura geral (baseado no que foi visto em aula sobre Jogos Min-Max):
+
+        1. Caso base: se profundidade == 0 ou fim_de_jogo(estado), retorna
+           (avaliar(estado), None) — não tem mais decisão a tomar, só avalia.
+        2. Descobre de quem é a vez ("ia" se maximizando, "jogador" se não)
+           e pega as ações possíveis com acoes_possiveis(estado, jogador_atual).
+        3. Pra cada ação: aplica com aplicar_acao(), chama minimax()
+           recursivamente com profundidade-1 e maximizando invertido.
+        4. Se maximizando: guarda a ação com o MAIOR valor.
+           Se não: guarda a ação com o MENOR valor.
+    """
     global contador_nos
     contador_nos += 1
+    raise NotImplementedError("Implementar minimax()")
 
-    if profundidade == 0 or fim_de_jogo(estado):
-        return avaliar(estado), None #devolve a nota do tabuleiro imaginado
-
-    jogador_atual = "ia" if maximizando else "jogador" 
-    acoes = acoes_possiveis(estado, jogador_atual)
-    
-    if not acoes: #caso der errado, 
-        return avaliar(estado), None
-    
-    acoes = ordenar_movimentos(estado, acoes) #injetei a função de ordenar no minmax 
-        
-    melhor_acao = acoes[0]
-
-    if maximizando:
-        melhor_valor = -math.inf
-        for acao in acoes:
-            novo_estado = aplicar_acao(estado, acao, "ia")
-            valor, _ = minimax(novo_estado, profundidade - 1, False) #Função RECURSIVA para ir descendo na arvore de possibilidades
-            if valor > melhor_valor:
-                melhor_valor = valor
-                melhor_acao = acao
-        return melhor_valor, melhor_acao
-    else:
-        melhor_valor = math.inf
-        for acao in acoes:
-            novo_estado = aplicar_acao(estado, acao, "jogador")
-            valor, _ = minimax(novo_estado, profundidade - 1, True)
-            if valor < melhor_valor:
-                melhor_valor = valor
-                melhor_acao = acao
-        return melhor_valor, melhor_acao
 
 def minimax_alfabeta(estado, profundidade, alfa, beta, maximizando):
-    
-    #alfa no caso vai ser a melhor nota e beta pior (maior e menor respectivamente) que o agente de IA pode conseguir, se ele conseguir um lance melhor que alfa, ele vai podar os outros lances ruins, e se o jogador conseguir um lance pior que beta, ele vai podar os lances ruins do jogador
-    
+    """
+    Implementar o Minimax com poda alfa-beta.
+
+    - alfa = melhor valor que o MAXIMIZADOR (IA) já garantiu em algum ramo
+    - beta  = melhor valor que o MINIMIZADOR (jogador) já garantiu em algum ramo
+    - Se em algum ponto beta <= alfa, pode parar de explorar os ramos
+      restantes daquele nó (poda) — o adversário racional nunca ia deixar
+      o jogo chegar ali mesmo.
+
+    O resultado final (qual ação escolher) deve ser IDÊNTICO ao minimax()
+    sem poda a poda só economiza tempo, nunca muda a decisão.
+    """
     global contador_nos
     contador_nos += 1
+    raise NotImplementedError("Implementar minimax_alfabeta()")
 
-    if profundidade == 0 or fim_de_jogo(estado):
-        return avaliar(estado), None
 
-    jogador_atual = "ia" if maximizando else "jogador"
-    acoes = acoes_possiveis(estado, jogador_atual)
-    
-    if not acoes:
-        return avaliar(estado), None
-    
-    acoes = ordenar_movimentos(estado, acoes) #move ordinary para melhoar a poda
-    melhor_acao = acoes[0]
+def escolher_acao(estado, profundidade=2, usar_poda=True):
 
-    if maximizando:
-        melhor_valor = -math.inf
-        for acao in acoes:
-            novo_estado = aplicar_acao(estado, acao, "ia")
-            valor, _ = minimax_alfabeta(novo_estado, profundidade - 1, alfa, beta, False)
-            if valor > melhor_valor:
-                melhor_valor = valor
-                melhor_acao = acao
-            alfa = max(alfa, melhor_valor)
-            if beta <= alfa:
-                break
-        return melhor_valor, melhor_acao
-    else:
-        melhor_valor = math.inf
-        for acao in acoes:
-            novo_estado = aplicar_acao(estado, acao, "jogador")
-            valor, _ = minimax_alfabeta(novo_estado, profundidade - 1, alfa, beta, True)
-            if valor < melhor_valor:
-                melhor_valor = valor
-                melhor_acao = acao
-            beta = min(beta, melhor_valor)
-            if beta <= alfa:  #ONDE A MAGICA DA POHA ACONTECE!
 
-                break
-        return melhor_valor, melhor_acao
 
-def escolher_acao(estado, profundidade=3, usar_poda=True): #é quem o main chama pra esolher a jogada top
     global contador_nos
     contador_nos = 0
     if usar_poda:
