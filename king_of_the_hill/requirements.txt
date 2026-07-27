@@ -1,2 +1,2 @@
-pygame
-matplotlib
+pygame>=2.6.1,<3.0
+matplotlib>=3.10.3,<4.0
