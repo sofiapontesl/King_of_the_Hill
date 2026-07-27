@@ -6,6 +6,7 @@ DIRECOES_BISPO = [(1, 1), (1, -1), (-1, 1), (-1, -1)]
 DIRECOES_TORRE = [(1, 0), (-1, 0), (0, 1), (0, -1)]
 DIRECOES_RAINHA = DIRECOES_BISPO + DIRECOES_TORRE
 SALTOS_CAVALO = [(1, 2), (2, 1), (-1, 2), (-2, 1), (1, -2), (2, -1), (-1, -2), (-2, -1)]
+PASSOS_REI = [(dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (dx, dy) != (0, 0)]
 
 def posicao_inicial():
     tabuleiro = {}
@@ -30,6 +31,12 @@ def cor_do_jogador(jogador):
 
 def jogador_da_cor(cor):
     return "jogador" if cor == "branco" else "ia"
+
+def cor_adversaria(cor):
+    return "preto" if cor == "branco" else "branco"
+
+def jogador_adversario(jogador):
+    return "ia" if jogador == "jogador" else "jogador"
 
 def dentro_do_mapa(pos):
     x, y = pos
@@ -83,10 +90,10 @@ def _movimentos_peao(tabuleiro, pos, cor):
                 movimentos.append(alvo_pos)
     return movimentos
 
-def _movimentos_cavalo(tabuleiro, pos, cor):
+def _movimentos_de_salto(tabuleiro, pos, cor, deslocamentos):
     x, y = pos
     resultado = []
-    for dx, dy in SALTOS_CAVALO:
+    for dx, dy in deslocamentos:
         p = (x + dx, y + dy)
         if dentro_do_mapa(p):
             alvo = tabuleiro.get(p)
@@ -94,28 +101,14 @@ def _movimentos_cavalo(tabuleiro, pos, cor):
                 resultado.append(p)
     return resultado
 
-def _movimentos_rei(tabuleiro, pos, cor):
-    x, y = pos
-    resultado = []
-    for dx in (-1, 0, 1):
-        for dy in (-1, 0, 1):
-            if dx == 0 and dy == 0:
-                continue
-            p = (x + dx, y + dy)
-            if dentro_do_mapa(p):
-                alvo = tabuleiro.get(p)
-                if alvo is None or alvo[0] != cor:
-                    resultado.append(p)
-    return resultado
-
 def movimentos_pseudolegais_peca(tabuleiro, pos):
     cor, tipo = tabuleiro[pos]
     if tipo == "peao": return _movimentos_peao(tabuleiro, pos, cor)
-    if tipo == "cavalo": return _movimentos_cavalo(tabuleiro, pos, cor)
+    if tipo == "cavalo": return _movimentos_de_salto(tabuleiro, pos, cor, SALTOS_CAVALO)
     if tipo == "bispo": return _movimentos_deslizantes(tabuleiro, pos, cor, DIRECOES_BISPO)
     if tipo == "torre": return _movimentos_deslizantes(tabuleiro, pos, cor, DIRECOES_TORRE)
     if tipo == "rainha": return _movimentos_deslizantes(tabuleiro, pos, cor, DIRECOES_RAINHA)
-    if tipo == "rei": return _movimentos_rei(tabuleiro, pos, cor)
+    if tipo == "rei": return _movimentos_de_salto(tabuleiro, pos, cor, PASSOS_REI)
     return []
 
 def casas_atacadas_por(tabuleiro, cor):
@@ -128,8 +121,7 @@ def casas_atacadas_por(tabuleiro, cor):
 def em_xeque(tabuleiro, cor):
     rei_pos = encontrar_rei(tabuleiro, cor)
     if rei_pos is None: return False
-    cor_adversaria = "preto" if cor == "branco" else "branco"
-    return rei_pos in casas_atacadas_por(tabuleiro, cor_adversaria)
+    return rei_pos in casas_atacadas_por(tabuleiro, cor_adversaria(cor))
 
 def mover_no_tabuleiro(tabuleiro, origem, destino):
     novo_tabuleiro = dict(tabuleiro)
@@ -163,7 +155,7 @@ def acoes_possiveis(estado, jogador):
 def aplicar_acao(estado, acao, jogador):
     origem, destino = acao
     novo_tabuleiro = mover_no_tabuleiro(estado["tabuleiro"], origem, destino)
-    outro = "ia" if jogador == "jogador" else "jogador"
+    outro = jogador_adversario(jogador)
 
     novo = {
         "tabuleiro": novo_tabuleiro,

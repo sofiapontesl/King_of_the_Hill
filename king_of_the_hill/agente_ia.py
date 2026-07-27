@@ -72,92 +72,49 @@ def avaliar(estado): #nossa heuristica!!!!
 
     return valor
 
-def minimax(estado, profundidade, maximizando): #Nossa arvore de possibilidade
+def _buscar(estado, profundidade, alfa, beta, maximizando, usar_poda):
+    #alfa é a melhor nota garantida pra IA e beta a melhor garantida pro jogador;
+    #quando beta <= alfa o resto do ramo não muda nada e pode ser podado
     global contador_nos
     contador_nos += 1
 
     if profundidade == 0 or fim_de_jogo(estado):
         return avaliar(estado), None #devolve a nota do tabuleiro imaginado
 
-    jogador_atual = "ia" if maximizando else "jogador" 
-    acoes = acoes_possiveis(estado, jogador_atual)
-    
-    if not acoes: #caso der errado, 
-        return avaliar(estado), None
-    
-    acoes = ordenar_movimentos(estado, acoes) #injetei a função de ordenar no minmax 
-        
-    melhor_acao = acoes[0]
-
-    if maximizando:
-        melhor_valor = -math.inf
-        for acao in acoes:
-            novo_estado = aplicar_acao(estado, acao, "ia")
-            valor, _ = minimax(novo_estado, profundidade - 1, False) #Função RECURSIVA para ir descendo na arvore de possibilidades
-            if valor > melhor_valor:
-                melhor_valor = valor
-                melhor_acao = acao
-        return melhor_valor, melhor_acao
-    else:
-        melhor_valor = math.inf
-        for acao in acoes:
-            novo_estado = aplicar_acao(estado, acao, "jogador")
-            valor, _ = minimax(novo_estado, profundidade - 1, True)
-            if valor < melhor_valor:
-                melhor_valor = valor
-                melhor_acao = acao
-        return melhor_valor, melhor_acao
-
-def minimax_alfabeta(estado, profundidade, alfa, beta, maximizando):
-    
-    #alfa no caso vai ser a melhor nota e beta pior (maior e menor respectivamente) que o agente de IA pode conseguir, se ele conseguir um lance melhor que alfa, ele vai podar os outros lances ruins, e se o jogador conseguir um lance pior que beta, ele vai podar os lances ruins do jogador
-    
-    global contador_nos
-    contador_nos += 1
-
-    if profundidade == 0 or fim_de_jogo(estado):
-        return avaliar(estado), None
-
     jogador_atual = "ia" if maximizando else "jogador"
     acoes = acoes_possiveis(estado, jogador_atual)
-    
+
     if not acoes:
         return avaliar(estado), None
-    
-    acoes = ordenar_movimentos(estado, acoes) #move ordinary para melhoar a poda
-    melhor_acao = acoes[0]
 
-    if maximizando:
-        melhor_valor = -math.inf
-        for acao in acoes:
-            novo_estado = aplicar_acao(estado, acao, "ia")
-            valor, _ = minimax_alfabeta(novo_estado, profundidade - 1, alfa, beta, False)
-            if valor > melhor_valor:
-                melhor_valor = valor
-                melhor_acao = acao
-            alfa = max(alfa, melhor_valor)
+    acoes = ordenar_movimentos(estado, acoes) #move ordering pra melhorar a poda
+    melhor_acao = acoes[0]
+    melhor_valor = -math.inf if maximizando else math.inf
+
+    for acao in acoes:
+        novo_estado = aplicar_acao(estado, acao, jogador_atual)
+        valor, _ = _buscar(novo_estado, profundidade - 1, alfa, beta, not maximizando, usar_poda)
+        if (valor > melhor_valor) if maximizando else (valor < melhor_valor):
+            melhor_valor = valor
+            melhor_acao = acao
+        if usar_poda:
+            if maximizando:
+                alfa = max(alfa, melhor_valor)
+            else:
+                beta = min(beta, melhor_valor)
             if beta <= alfa:
                 break
-        return melhor_valor, melhor_acao
-    else:
-        melhor_valor = math.inf
-        for acao in acoes:
-            novo_estado = aplicar_acao(estado, acao, "jogador")
-            valor, _ = minimax_alfabeta(novo_estado, profundidade - 1, alfa, beta, True)
-            if valor < melhor_valor:
-                melhor_valor = valor
-                melhor_acao = acao
-            beta = min(beta, melhor_valor)
-            if beta <= alfa:  #ONDE A MAGICA DA POHA ACONTECE!
 
-                break
-        return melhor_valor, melhor_acao
+    return melhor_valor, melhor_acao
+
+def minimax(estado, profundidade, maximizando): #Nossa arvore de possibilidade
+    return _buscar(estado, profundidade, -math.inf, math.inf, maximizando, False)
+
+def minimax_alfabeta(estado, profundidade, alfa, beta, maximizando):
+    return _buscar(estado, profundidade, alfa, beta, maximizando, True)
 
 def escolher_acao(estado, profundidade=3, usar_poda=True): #é quem o main chama pra esolher a jogada top
     global contador_nos
     contador_nos = 0
-    if usar_poda:
-        _, acao = minimax_alfabeta(estado, profundidade, -math.inf, math.inf, True)
-    else:
-        _, acao = minimax(estado, profundidade, True)
+    _, acao = _buscar(estado, profundidade, -math.inf, math.inf, True, usar_poda)
     return acao
