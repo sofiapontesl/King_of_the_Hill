@@ -36,15 +36,29 @@ _FONTE_PECAS_PATH = os.path.join(_ASSETS_DIR, "DejaVuSans.ttf")
 _FONTE_TEXTO_PATH = os.path.join(_ASSETS_DIR, "DejaVuSans-Bold.ttf")
 
 def iniciar_janela():
-    pygame.init()
-    tela = pygame.display.set_mode((LARGURA, ALTURA))
+    _, falhas = pygame.init()
+    if falhas:
+        raise RuntimeError(f"falha ao inicializar {falhas} modulo(s) do pygame")
+    try:
+        tela = pygame.display.set_mode((LARGURA, ALTURA))
+    except pygame.error as erro:
+        raise RuntimeError(f"nao foi possivel abrir a janela do jogo: {erro}") from erro
     pygame.display.set_caption("King of the Hill — IA com Minimax")
     return tela
 
+def _abrir_fonte(caminho, tamanho):
+    try:
+        return pygame.font.Font(caminho, tamanho)
+    except (FileNotFoundError, pygame.error) as erro:
+        raise RuntimeError(
+            f"nao foi possivel carregar a fonte {caminho}. "
+            "A pasta assets/ precisa acompanhar o codigo."
+        ) from erro
+
 def _carregar_fontes():
-    fonte_peca = pygame.font.Font(_FONTE_PECAS_PATH, int(TAM_CELULA * 0.75))
-    fonte_texto = pygame.font.Font(_FONTE_TEXTO_PATH, 22)
-    fonte_coord = pygame.font.Font(_FONTE_TEXTO_PATH, 16)
+    fonte_peca = _abrir_fonte(_FONTE_PECAS_PATH, int(TAM_CELULA * 0.75))
+    fonte_texto = _abrir_fonte(_FONTE_TEXTO_PATH, 22)
+    fonte_coord = _abrir_fonte(_FONTE_TEXTO_PATH, 16)
     return fonte_peca, fonte_texto, fonte_coord
 
 _FONTE_PECA, _FONTE_TEXTO, _FONTE_COORD = None, None, None
@@ -144,7 +158,9 @@ def desenhar(tela, estado, mensagem="", origem_selecionada=None, acoes_validas=N
 
     # Desenha todas as peças
     for pos, (cor, tipo) in estado["tabuleiro"].items():
-        simbolo = PECAS_UNICODE[(cor, tipo)]
+        simbolo = PECAS_UNICODE.get((cor, tipo))
+        if simbolo is None:
+            raise ValueError(f"peca sem simbolo definido: {(cor, tipo)} em {pos}")
         c_preenchimento = COR_JOGADOR if cor == "branco" else COR_IA
         c_contorno = COR_JOGADOR_CONTORNO if cor == "branco" else COR_IA_CONTORNO
         _desenhar_peca(tela, pos, simbolo, c_preenchimento, c_contorno)
@@ -170,9 +186,9 @@ def mostrar_fim_de_jogo(tela, estado):
     overlay.fill((0, 0, 0, 160))
     tela.blit(overlay, (0, 0))
 
-    fonte_grande = pygame.font.Font(_FONTE_TEXTO_PATH, 46)
+    fonte_grande = _abrir_fonte(_FONTE_TEXTO_PATH, 46)
     mapa_texto = {"ia": "A IA venceu!", "jogador": "Você venceu!", "empate": "Empate!"}
-    texto = fonte_grande.render(mapa_texto[estado["vencedor"]], True, (255, 215, 0))
+    texto = fonte_grande.render(mapa_texto.get(estado["vencedor"], "Fim de jogo"), True, (255, 215, 0))
     tela.blit(texto, (LARGURA // 2 - texto.get_width() // 2, ALTURA // 2 - 20))
     pygame.display.flip()
     pygame.time.wait(4000)
