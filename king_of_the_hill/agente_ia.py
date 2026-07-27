@@ -16,6 +16,8 @@ def ordenar_movimentos(estado, acoes):
     for acao in acoes:
         origem, destino = acao
         nota = 0
+        if origem not in tabuleiro:
+            raise ValueError(f"acao invalida {acao}: nao ha peca em {origem}")
         cor_peca, tipo_peca = tabuleiro[origem]
 
         # 1. Prioridade alta: Capturar peças adversárias
@@ -51,6 +53,8 @@ def avaliar(estado): #nossa heuristica!!!!
 
     #Conta o valor das peças 
     for pos, (cor, tipo) in tabuleiro.items():
+        if tipo not in valores_pecas:
+            raise ValueError(f"tipo de peca desconhecido: {tipo!r} em {pos}")
         sinal = 1 if cor == "preto" else -1 # Pretas = IA (positivo) / Brancas = Jogador (negativo)
         valor += valores_pecas[tipo] * sinal * 10 
 
@@ -154,7 +158,10 @@ def minimax_alfabeta(estado, profundidade, alfa, beta, maximizando):
         return melhor_valor, melhor_acao
 
 def escolher_acao(estado, profundidade=3, usar_poda=True): #é quem o main chama pra esolher a jogada top
+    """Devolve a melhor acao para a IA, ou None se ela nao tem jogada legal."""
     global contador_nos
+    if profundidade < 1:
+        raise ValueError(f"profundidade deve ser >= 1, recebido {profundidade}")
     contador_nos = 0
     if usar_poda:
         _, acao = minimax_alfabeta(estado, profundidade, -math.inf, math.inf, True)

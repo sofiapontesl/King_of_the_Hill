@@ -109,6 +109,8 @@ def _movimentos_rei(tabuleiro, pos, cor):
     return resultado
 
 def movimentos_pseudolegais_peca(tabuleiro, pos):
+    if pos not in tabuleiro:
+        raise KeyError(f"nao ha peca em {pos}")
     cor, tipo = tabuleiro[pos]
     if tipo == "peao": return _movimentos_peao(tabuleiro, pos, cor)
     if tipo == "cavalo": return _movimentos_cavalo(tabuleiro, pos, cor)
@@ -116,7 +118,7 @@ def movimentos_pseudolegais_peca(tabuleiro, pos):
     if tipo == "torre": return _movimentos_deslizantes(tabuleiro, pos, cor, DIRECOES_TORRE)
     if tipo == "rainha": return _movimentos_deslizantes(tabuleiro, pos, cor, DIRECOES_RAINHA)
     if tipo == "rei": return _movimentos_rei(tabuleiro, pos, cor)
-    return []
+    raise ValueError(f"tipo de peca desconhecido: {tipo!r} em {pos}")
 
 def casas_atacadas_por(tabuleiro, cor):
     casas = set()
@@ -132,6 +134,10 @@ def em_xeque(tabuleiro, cor):
     return rei_pos in casas_atacadas_por(tabuleiro, cor_adversaria)
 
 def mover_no_tabuleiro(tabuleiro, origem, destino):
+    if origem not in tabuleiro:
+        raise KeyError(f"nao ha peca na origem {origem}")
+    if not dentro_do_mapa(destino):
+        raise ValueError(f"destino fora do tabuleiro: {destino}")
     novo_tabuleiro = dict(tabuleiro)
     peca = novo_tabuleiro.pop(origem)
     cor, tipo = peca
@@ -142,6 +148,8 @@ def mover_no_tabuleiro(tabuleiro, origem, destino):
 
 def movimentos_legais_peca(estado, pos):
     tabuleiro = estado["tabuleiro"]
+    if pos not in tabuleiro:
+        raise KeyError(f"nao ha peca em {pos}")
     cor = tabuleiro[pos][0]
     legais = []
     for destino in movimentos_pseudolegais_peca(tabuleiro, pos):
@@ -161,7 +169,15 @@ def acoes_possiveis(estado, jogador):
     return acoes
 
 def aplicar_acao(estado, acao, jogador):
+    if acao is None:
+        raise ValueError("acao nula: nao ha jogada para aplicar")
     origem, destino = acao
+    cor = cor_do_jogador(jogador)
+    peca = estado["tabuleiro"].get(origem)
+    if peca is None:
+        raise ValueError(f"acao invalida {acao}: nao ha peca em {origem}")
+    if peca[0] != cor:
+        raise ValueError(f"acao invalida {acao}: peca em {origem} nao pertence a {jogador}")
     novo_tabuleiro = mover_no_tabuleiro(estado["tabuleiro"], origem, destino)
     outro = "ia" if jogador == "jogador" else "jogador"
 

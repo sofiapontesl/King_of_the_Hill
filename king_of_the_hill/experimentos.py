@@ -57,7 +57,10 @@ def comparar_poda(profundidade_max=4):
     ax2.legend()
 
     plt.tight_layout()
-    plt.savefig("comparacao_poda.png")
+    try:
+        plt.savefig("comparacao_poda.png")
+    except OSError as erro:
+        raise RuntimeError(f"nao foi possivel salvar comparacao_poda.png: {erro}") from erro
     print("\nGráfico salvo em comparacao_poda.png")
     plt.show()
 
