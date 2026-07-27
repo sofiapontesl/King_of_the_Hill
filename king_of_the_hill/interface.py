@@ -86,6 +86,12 @@ def capturar_acao_humano(estado, tela):
 def _pos_para_pixel(x, y):
     return BORDA + x * TAM_CELULA, BORDA + y * TAM_CELULA
 
+def _blit_centralizado(tela, superficie, centro):
+    tela.blit(superficie, superficie.get_rect(center=centro))
+
+def _blit_centrado_na_horizontal(tela, superficie, largura_area, x_esquerda, y):
+    tela.blit(superficie, (x_esquerda + largura_area // 2 - superficie.get_width() // 2, y))
+
 def _desenhar_tabuleiro(tela):
     for x in range(TAMANHO_MAPA):
         for y in range(TAMANHO_MAPA):
@@ -106,7 +112,7 @@ def _desenhar_coordenadas(tela):
     for i, letra in enumerate(letras):
         px, _ = _pos_para_pixel(i, 0)
         texto = _FONTE_COORD.render(letra, True, COR_COORDENADAS)
-        tela.blit(texto, (px + TAM_CELULA // 2 - texto.get_width() // 2, BORDA + ALTURA_TABULEIRO + 8))
+        _blit_centrado_na_horizontal(tela, texto, TAM_CELULA, px, BORDA + ALTURA_TABULEIRO + 8)
     for i in range(TAMANHO_MAPA):
         _, py = _pos_para_pixel(0, i)
         numero = str(TAMANHO_MAPA - i)
@@ -119,12 +125,9 @@ def _desenhar_peca(tela, pos, simbolo, cor_preenchimento, cor_contorno):
 
     for dx, dy in [(-2, 0), (2, 0), (0, -2), (0, 2), (-2, -2), (2, 2), (-2, 2), (-2, -2)]:
         sombra = _FONTE_PECA.render(simbolo, True, cor_contorno)
-        rect = sombra.get_rect(center=(centro[0] + dx, centro[1] + dy))
-        tela.blit(sombra, rect)
+        _blit_centralizado(tela, sombra, (centro[0] + dx, centro[1] + dy))
 
-    principal = _FONTE_PECA.render(simbolo, True, cor_preenchimento)
-    rect = principal.get_rect(center=centro)
-    tela.blit(principal, rect)
+    _blit_centralizado(tela, _FONTE_PECA.render(simbolo, True, cor_preenchimento), centro)
 
 def desenhar(tela, estado, mensagem="", origem_selecionada=None, acoes_validas=None):
     _garantir_fontes()
@@ -160,7 +163,7 @@ def desenhar(tela, estado, mensagem="", origem_selecionada=None, acoes_validas=N
 
     if mensagem:
         texto_msg = _FONTE_COORD.render(mensagem, True, COR_COORDENADAS)
-        tela.blit(texto_msg, (LARGURA // 2 - texto_msg.get_width() // 2, painel_y + BARRA_INFO_ALTURA - 24))
+        _blit_centrado_na_horizontal(tela, texto_msg, LARGURA, 0, painel_y + BARRA_INFO_ALTURA - 24)
 
     pygame.display.flip()
 
@@ -173,6 +176,6 @@ def mostrar_fim_de_jogo(tela, estado):
     fonte_grande = pygame.font.Font(_FONTE_TEXTO_PATH, 46)
     mapa_texto = {"ia": "A IA venceu!", "jogador": "Você venceu!", "empate": "Empate!"}
     texto = fonte_grande.render(mapa_texto[estado["vencedor"]], True, (255, 215, 0))
-    tela.blit(texto, (LARGURA // 2 - texto.get_width() // 2, ALTURA // 2 - 20))
+    _blit_centrado_na_horizontal(tela, texto, LARGURA, 0, ALTURA // 2 - 20)
     pygame.display.flip()
     pygame.time.wait(4000)
